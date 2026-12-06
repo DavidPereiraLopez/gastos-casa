@@ -11,9 +11,9 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Inter:wght@400;500;600;700;800&family=Baloo+2:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=28">
-<link rel="stylesheet" href="nora.css?v=28">
-<script src="tema.js?v=28"></script>
+<link rel="stylesheet" href="styles.css?v=29">
+<link rel="stylesheet" href="nora.css?v=29">
+<script src="tema.js?v=29"></script>
 </head>
 <body>
 <!--APP-START-->
@@ -450,7 +450,7 @@
       <div class="np-sem" id="np-sem" aria-label="Estrellas de la semana"></div>
       <ul class="np-l" id="np-lista"></ul>
       <div class="np-relojes" id="np-relojes" aria-label="Cómo quedan las tareas en el reloj"></div>
-      <p class="hint">⭐ a tiempo suma, 🐢 tarde no suma ni resta, ✖ no hecha resta. Cuando acaba la hora sin marcarla, se pone ✖ sola; aquí la podéis cambiar.</p>
+      <p class="hint">⭐ a tiempo suma, 🐢 tarde no suma ni resta, ✖ no hecha resta. Si no la marcáis, no suma ni resta: solo se quitan estrellas cuando ponéis ✖. Los días que no toca (por ejemplo, el fin de semana) se quitan en Rutinas.</p>
       <div class="np-extra" id="np-extra"><input class="field" id="np-extra-n" placeholder="Estrellas extra por… (opcional)" autocomplete="off"><button class="btn sm" data-n="-1" type="button">−1 ⭐</button><button class="btn sm primary" data-n="1" type="button">+1 ⭐</button></div>
       <ul class="np-x" id="np-extras"></ul>
     </section>
@@ -490,7 +490,7 @@
         <div class="chips" id="nr-atajos"><button type="button" class="chip" data-s="1234567">Todos</button><button type="button" class="chip" data-s="12345">Lunes a viernes</button><button type="button" class="chip" data-s="67">Fin de semana</button></div>
         <span class="hint">Se repite todas las semanas en estos días, sin fecha de fin, hasta que la cambiéis o la quitéis.</span></div>
       <div class="pk full"><span class="pl">Si la hace a tiempo</span><div class="chips" id="nr-gana" role="group" aria-label="Estrellas que gana"></div></div>
-      <div class="pk full"><span class="pl">Si no la hace</span><div class="chips" id="nr-pierde" role="group" aria-label="Estrellas que pierde"></div></div>
+      <div class="pk full"><span class="pl">Si marcáis que no la hace</span><div class="chips" id="nr-pierde" role="group" aria-label="Estrellas que pierde"></div></div>
       <div class="pk full"><span class="pl">Aviso antes de que acabe</span><div class="chips" id="nr-aviso" role="group" aria-label="Aviso"></div></div>
       <button class="btn primary full guardar" type="submit">Guardar</button>
       <button class="btn danger full" type="button" id="nr-del">Quitar esta rutina</button>
@@ -515,11 +515,11 @@
 </div>
 <!--APP-END-->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=28"></script>
-<script src="pasillos.js?v=28"></script>
-<script src="store.js?v=28"></script>
-<script src="ticket.js?v=28"></script>
-<script src="nora.js?v=28"></script>
-<script src="app.js?v=28"></script>
+<script src="config.js?v=29"></script>
+<script src="pasillos.js?v=29"></script>
+<script src="store.js?v=29"></script>
+<script src="ticket.js?v=29"></script>
+<script src="nora.js?v=29"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>

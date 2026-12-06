@@ -1,5 +1,5 @@
 // Guarda la interfaz para que la app abra rápido. Los datos siempre se piden a Supabase, nunca se guardan aquí.
-const CACHE = "gastos-v27";
+const CACHE = "gastos-v28";
 const ARCHIVOS = ["./", "index.html", "styles.css?v=28", "app.js?v=28", "store.js?v=28", "config.js?v=28", "ticket.js?v=28", "tema.js?v=28", "pasillos.js?v=28", "nora.js?v=28", "nora.css?v=28", "manifest.webmanifest", "icon.svg"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
