@@ -26,15 +26,16 @@ const rutinasDe = f => rutinasActivas().filter(r => (r.dias || []).includes(dow(
 const reg = (rid, f) => N.registro.find(g => g.rutina_id === rid && g.fecha === f);
 // ¿contaba ya la rutina ese día? (no se pierden estrellas de rutinas creadas después de su hora)
 const contaba = (r, f) => !r.creado || new Date(r.creado) <= new Date(f + "T" + r.inicio.slice(0, 5));
-// estado de una rutina un día: bien / tarde / no (ya apuntado), ahora, luego, nueva
+// estado de una rutina un día: bien / tarde / no (lo marca papá o mamá), ahora, luego, nueva,
+// o "pasada" si ya acabó y nadie la ha marcado: no suma ni resta (solo resta si se marca ✖ a mano)
 function estado(r, f) {
   const g = reg(r.id, f); if (g) return g.estado;
   if (!contaba(r, f)) return "nueva";
   const hoy = iso(new Date());
   if (f > hoy) return "luego";
-  if (f < hoy) return "no";
+  if (f < hoy) return "pasada";
   const t = ahoraMin();
-  return t < mins(r.inicio) ? "luego" : t < mins(r.fin) ? "ahora" : "no";
+  return t < mins(r.inicio) ? "luego" : t < mins(r.fin) ? "ahora" : "pasada";
 }
 // estrellas que tiene ahora: se suman y restan por orden, sin bajar nunca de cero
 function saldo() {
@@ -43,19 +44,6 @@ function saldo() {
   return mov.reduce((s, [, n]) => Math.max(0, s + n), 0);
 }
 const estrellasDia = f => N.registro.filter(g => g.fecha === f && g.peque === PEQUE).reduce((s, g) => s + g.estrellas, 0);
-// las rutinas que ya acabaron sin hacerse se apuntan como "no" (restan estrellas); se puede cambiar luego en Papás > Hoy
-let apuntando = false;
-async function apuntarFallos() {
-  if (!N || apuntando) return;
-  const filas = [], hoy = new Date();
-  for (let n = 7; n >= 0; n--) {
-    const f = iso(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - n));
-    rutinasDe(f).forEach(r => { if (!reg(r.id, f) && contaba(r, f) && estado(r, f) === "no") filas.push({ peque: PEQUE, rutina_id: r.id, fecha: f, estado: "no", estrellas: -r.pierde }) });
-  }
-  if (!filas.length) return;
-  apuntando = true;
-  try { const out = await store.noraFallos(filas); N.registro.push(...out.filter(o => !reg(o.rutina_id, o.fecha))); pintar() } catch (e) { } finally { apuntando = false }
-}
 
 // ---------------- Abrir y cerrar ----------------
 function abrir(m) {
@@ -237,7 +225,7 @@ function pintarPapas() {
     $("np-relojes").innerHTML = horas.map(h => `<figure><svg viewBox="-26 -26 252 252" role="img" aria-label="De ${h}:00 a ${h + 1}:00">${relojHora(rs, h)}</svg><figcaption>De <b>${h}:00</b> a <b>${h + 1}:00</b><br><span>una vuelta de la aguja larga</span></figcaption></figure>`).join("");
     $("np-lista").innerHTML = rs.length ? rs.map(r => {
       const e = estado(r, pDia), g = reg(r.id, pDia);
-      return `<li><span class="ri" style="--c:${colorDe(r)}">${esc(r.icono)}</span><span class="rt"><b>${esc(r.nombre)}</b><span>${hhmm(r.inicio)} – ${hhmm(r.fin)}${e === "ahora" ? " · ahora" : e === "luego" ? " · luego" : e === "nueva" ? " · aún no contaba" : ""}</span></span>
+      return `<li><span class="ri" style="--c:${colorDe(r)}">${esc(r.icono)}</span><span class="rt"><b>${esc(r.nombre)}</b><span>${hhmm(r.inicio)} – ${hhmm(r.fin)}${e === "ahora" ? " · ahora" : e === "luego" ? " · luego" : e === "nueva" ? " · aún no contaba" : e === "pasada" ? " · sin marcar" : ""}</span></span>
         ${futuro ? "" : `<span class="rs" role="group" aria-label="Cómo ha ido">`}${futuro ? "" : ESTADOS.map(([k, i, l]) => `<button data-r="${r.id}" data-e="${k}" aria-pressed="${!!g && g.estado === k}" title="${l}" aria-label="${l}">${i}</button>`).join("") + "</span>"}</li>`;
     }).join("") : `<li class="vacio">Este día no hay rutinas.</li>`;
     const extras = N.registro.filter(g => g.fecha === pDia && g.estado === "extra");
@@ -390,7 +378,7 @@ function empezarReloj() {
 function tic() {
   if (!abierta) return;
   const { ahora, luego } = actualYSiguiente(), k = (ahora ? "a" + ahora.id : "") + (luego ? "l" + luego.id : "");
-  if (k !== actualKey) { actualKey = k; apuntarFallos() }
+  actualKey = k;
   if (modo === "nina") pintarNina();
 }
 
@@ -480,7 +468,6 @@ window.nora = {
   arrancar(s) {
     store = s;
     if (!enlazado) { enlazado = true; enlazar() }
-    apuntarFallos();
     try { localStorage.removeItem("nora-abierta") } catch (e) { } // ya no se recuerda si estaba abierta
     if (N && (location.hash === "#nora" || horaDeNora())) abrir("nina"); else pintar();
   },
