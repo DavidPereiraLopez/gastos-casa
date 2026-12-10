@@ -37,11 +37,40 @@ function estado(r, f) {
   const t = ahoraMin();
   return t < mins(r.inicio) ? "luego" : t < mins(r.fin) ? "ahora" : "pasada";
 }
-// estrellas que tiene ahora: se suman y restan por orden, sin bajar nunca de cero
-function saldo() {
-  const mov = [...N.registro.filter(g => g.peque === PEQUE).map(g => { const r = N.rutinas.find(x => x.id === g.rutina_id); return [new Date(g.fecha + "T" + (r ? r.fin.slice(0, 5) : "23:59")), g.estrellas] }),
-    ...N.canjes.filter(c => c.peque === PEQUE).map(c => [new Date(c.creado), -c.coste])].sort((a, b) => a[0] - b[0]);
-  return mov.reduce((s, [, n]) => Math.max(0, s + n), 0);
+// premio al que va Nora: el de menos estrellas
+const meta = () => N.premios.filter(p => p.peque === PEQUE).sort((x, y) => x.coste - y.coste)[0] || null;
+const ganados = () => N.canjes.filter(c => c.peque === PEQUE);
+const ganadoHoy = () => ganados().find(c => c.fecha === iso(new Date()));
+const diaSig = f => { const d = diaDe(f); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) };
+// estrellas que tiene ahora: se suman y restan por orden, sin bajar nunca de cero.
+// Un premio ganado (canje con fecha) pone el contador a cero al empezar el día siguiente;
+// los canjes antiguos (sin fecha) restan lo que costaron.
+// También dice qué día llegó al premio sin que esté apuntado aún (pendiente).
+function cuenta() {
+  const m = meta();
+  const mov = [...N.registro.filter(g => g.peque === PEQUE).map(g => { const r = N.rutinas.find(x => x.id === g.rutina_id); return { t: new Date(g.fecha + "T" + (r ? r.fin.slice(0, 5) : "23:59")), n: g.estrellas, f: g.fecha } }),
+    ...ganados().map(c => c.fecha ? { t: diaSig(c.fecha), cero: true } : { t: new Date(c.creado), n: -c.coste })].sort((a, b) => a.t - b.t || (a.cero ? -1 : 1));
+  let s = 0, llego = false, pendiente = null;
+  for (const x of mov) {
+    if (x.cero) { s = 0; llego = false; continue }
+    s = Math.max(0, s + x.n);
+    if (m && x.f && !llego && s >= m.coste) { llego = true; if (!ganados().some(c => c.fecha && c.fecha >= x.f)) pendiente = x.f }
+  }
+  return { s, pendiente };
+}
+const saldo = () => cuenta().s;
+// si ha llegado al premio y aún no está guardado, se guarda (una vez por día, aunque lo hagan dos móviles a la vez)
+let guardando = null;
+async function guardarGanado() {
+  const { pendiente } = cuenta(), m = meta();
+  if (!pendiente || !m || guardando === pendiente) return;
+  guardando = pendiente;
+  try {
+    const out = await store.noraGanar({ peque: PEQUE, premio_id: m.id, nombre: m.nombre, icono: m.icono, coste: m.coste, fecha: pendiente });
+    if (out && !ganados().some(c => c.id === out.id)) N.canjes.push(out);
+    if (abierta && pendiente === iso(new Date())) celebrar(0, m.icono, `¡Conseguido! ${m.nombre}`);
+    pintar();
+  } catch (e) { guardando = null }
 }
 const estrellasDia = f => N.registro.filter(g => g.fecha === f && g.peque === PEQUE).reduce((s, g) => s + g.estrellas, 0);
 
@@ -184,10 +213,11 @@ function pintarNina() {
     const e = estado(x, hoy);
     return `<li class="n-bola ${e}" data-r="${x.id}" role="button" tabindex="0" title="${esc(x.nombre)}" style="--c:${colorDe(x)}"><span class="i">${esc(x.icono)}</span><span class="h">${hhmm(x.inicio)}</span>${e === "bien" ? '<span class="b">⭐</span>' : e === "no" ? '<span class="b">✖</span>' : e === "tarde" ? '<span class="b">🐢</span>' : ""}</li>`;
   }).join("") : "";
-  // premio siguiente
-  const s = saldo(), ps = N.premios.filter(p => p.peque === PEQUE).sort((x, y) => x.coste - y.coste), sig = ps.find(p => p.coste > s) || ps[ps.length - 1];
+  // premio al que va y premios guardados
+  const s = saldo(), sig = meta(), hoyG = ganadoHoy(), guard = ganados().filter(c => c.fecha && !c.gastado).length;
   $("n-est").innerHTML = `<span>⭐</span><b>${s}</b>`;
-  $("n-premio").innerHTML = sig ? `<span class="pi">${esc(sig.icono)}</span><div class="pt"><b>${esc(sig.nombre)}</b><div class="n-barra"><i style="width:${Math.min(100, s / sig.coste * 100)}%"></i></div><span>${s >= sig.coste ? "¡Ya lo puedes pedir! 🎉" : `Te faltan ${sig.coste - s} ⭐`}</span></div>` : `<span class="pi">🎁</span><div class="pt"><b>Premios</b><span>Papá y mamá pueden poner premios aquí</span></div>`;
+  const guardTxt = guard ? `<span class="pg">🎁 ${guard === 1 ? "Tienes 1 premio guardado" : `Tienes ${guard} premios guardados`}</span>` : "";
+  $("n-premio").innerHTML = sig ? `<span class="pi">${esc(sig.icono)}</span><div class="pt"><b>${esc(sig.nombre)}</b><div class="n-barra"><i style="width:${hoyG ? 100 : Math.min(100, s / sig.coste * 100)}%"></i></div><span>${hoyG ? "¡Conseguido! 🎉 Mañana empiezas otra vez" : s >= sig.coste ? "¡Conseguido! 🎉" : `Te faltan ${sig.coste - s} ⭐`}</span>${guardTxt}</div>` : `<span class="pi">🎁</span><div class="pt"><b>Premios</b><span>Papá y mamá pueden poner premios aquí</span></div>`;
 }
 async function hecho() {
   const id = $("n-hecho").dataset.id, r = N.rutinas.find(x => x.id === id), hoy = iso(new Date());
@@ -241,12 +271,20 @@ function pintarPapas() {
       : `<li class="vacio">Aún no hay rutinas. Empieza por una, por ejemplo «Desayunar» de 9:00 a 9:15.</li>`;
   }
   if (pTab === "premios") {
-    const ps = N.premios.filter(p => p.peque === PEQUE).sort((a, b) => a.coste - b.coste);
-    $("np-pl").innerHTML = ps.length ? ps.map(p => `<li><span class="ri">${esc(p.icono)}</span><span class="rt"><b>${esc(p.nombre)}</b><span>${p.coste} ⭐${s < p.coste ? ` · faltan ${p.coste - s}` : ""}</span></span>
-      <button class="btn sm${s >= p.coste ? " primary" : ""}" data-canje="${p.id}" ${s >= p.coste ? "" : "disabled"}>Conseguir</button><button class="ib" data-edp="${p.id}" aria-label="Cambiar">✎</button></li>`).join("")
-      : `<li class="vacio">Pon premios con las estrellas que cuestan: elegir la cena, ir al parque, una peli…</li>`;
-    const cs = N.canjes.filter(c => c.peque === PEQUE).slice().sort((a, b) => b.creado.localeCompare(a.creado)).slice(0, 15);
-    $("np-canjes").innerHTML = cs.map(c => `<li><span>${esc(c.icono)} ${esc(c.nombre)} <span class="hint">· −${c.coste} ⭐ · ${new Date(c.creado).toLocaleDateString("es-ES", { day: "numeric", month: "short" })}</span></span><button class="ib" data-xc="${c.id}" aria-label="Deshacer">↺</button></li>`).join("");
+    const ps = N.premios.filter(p => p.peque === PEQUE).sort((a, b) => a.coste - b.coste), m = meta(), hoyG = ganadoHoy();
+    $("np-meta").innerHTML = m ? (hoyG ? `Hoy ha conseguido <b>${esc(m.nombre)}</b>. Mañana empieza de cero.` : `Va a por <b>${esc(m.nombre)}</b>: lleva ${s} de ${m.coste} ⭐. Al llegar se guarda solo y al día siguiente empieza de cero.`) : "";
+    $("np-pl").innerHTML = ps.length ? ps.map(p => `<li><span class="ri">${esc(p.icono)}</span><span class="rt"><b>${esc(p.nombre)}</b><span>${p.coste} ⭐${p === m ? " · el que está consiguiendo" : ""}</span></span>
+      <button class="ib" data-edp="${p.id}" aria-label="Cambiar">✎</button></li>`).join("")
+      : `<li class="vacio">Pon el premio y las estrellas que cuesta, por ejemplo «Consecuencia positiva» con 20 ⭐.</li>`;
+    const fd = f => diaDe(f).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: diaDe(f).getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+    const cs = ganados().slice().sort((a, b) => (!a.gastado - !b.gastado) * -1 || (b.fecha || b.creado).localeCompare(a.fecha || a.creado));
+    const sin = cs.filter(c => !c.gastado);
+    $("np-gh").textContent = sin.length ? `Premios ganados · ${sin.length} por gastar` : "Premios ganados";
+    $("np-canjes").innerHTML = cs.map(c => {
+      const dia = c.fecha || iso(new Date(c.creado));
+      return `<li class="${c.gastado ? "gast" : "porg"}"><span class="ri">${esc(c.icono)}</span><span class="rt"><b>${esc(c.nombre)}</b><span>Ganado el ${fd(dia)}${c.gastado ? ` · gastado el ${fd(c.gastado)}` : ""}</span>${c.gastado && c.descripcion ? `<span class="gd">${esc(c.descripcion)}</span>` : ""}</span>
+        ${c.gastado ? `<button class="ib" data-gc="${c.id}" aria-label="Cambiar">✎</button>` : `<button class="btn sm primary" data-gc="${c.id}">Gastar</button>`}</li>`;
+    }).join("");
     $("np-canjes-w").hidden = !cs.length;
   }
 }
@@ -351,17 +389,28 @@ async function guardarPremio(e) {
     $("n-velo-p").hidden = true; pintar();
   } catch (err) { msg("No se ha podido guardar: " + (err.message || err)) }
 }
-async function canjear(id) {
-  const p = N.premios.find(x => x.id === id);
-  if (!p || saldo() < p.coste) return;
-  try {
-    N.canjes.push(await store.noraAdd("nora_canjes", { peque: PEQUE, premio_id: p.id, nombre: p.nombre, icono: p.icono, coste: p.coste }));
-    celebrar(0, p.icono, `¡${p.nombre}!`); pintar();
-  } catch (err) { pista("No se ha podido guardar") }
+// hoja para gastar un premio ganado (descripción y fecha en que se gastó)
+let edG = null;
+function abrirGastar(id) {
+  edG = N.canjes.find(c => c.id === id); if (!edG) return;
+  $("ng-tit").innerHTML = `${esc(edG.icono)} ${esc(edG.nombre)}`;
+  $("ng-des").value = edG.descripcion || ""; $("ng-fec").value = edG.gastado || iso(new Date());
+  $("ng-no").hidden = !edG.gastado; $("ng-msg").textContent = "";
+  const b = $("ng-del"); delete b.dataset.ok; b.textContent = "Borrar este premio ganado";
+  $("n-velo-g").hidden = false;
+}
+async function guardarGastar(e) {
+  e.preventDefault();
+  const c = { descripcion: $("ng-des").value.trim() || null, gastado: $("ng-fec").value };
+  const msg = t => { $("ng-msg").textContent = t; $("ng-msg").className = "toast full e" };
+  if (!c.descripcion) return msg("Escribe en qué lo habéis gastado, por ejemplo «Fuimos al parque de bolas».");
+  if (!c.gastado) return msg("¿Qué día se gastó?");
+  try { Object.assign(edG, await store.noraUpd("nora_canjes", edG.id, c)); $("n-velo-g").hidden = true; pintar() } catch (err) { msg("No se ha podido guardar: " + (err.message || err)) }
 }
 
 // ---------------- Pintar ----------------
 function pintar() {
+  if (N && store) guardarGanado();
   const chip = $("n-abrir");
   if (chip) { chip.hidden = !N; if (N) { const { ahora } = actualYSiguiente(); chip.innerHTML = `<span>${ahora ? esc(ahora.icono) : "⭐"}</span>${PEQUE}<b>${saldo()}</b>` } }
   if (!N || !abierta) return;
@@ -411,8 +460,20 @@ function enlazar() {
   $("np-nueva").addEventListener("click", () => abrirRutina(null));
   $("np-rl").addEventListener("click", e => { const b = e.target.closest("[data-ed]"); if (b) abrirRutina(b.dataset.ed) });
   $("np-nuevo-p").addEventListener("click", () => abrirPremio(null));
-  $("np-pl").addEventListener("click", e => { const c = e.target.closest("[data-canje]"), p = e.target.closest("[data-edp]"); if (c) canjear(c.dataset.canje); if (p) abrirPremio(p.dataset.edp) });
-  $("np-canjes").addEventListener("click", e => { const b = e.target.closest("[data-xc]"); if (b) store.noraDel("nora_canjes", b.dataset.xc).then(() => { N.canjes = N.canjes.filter(c => c.id !== b.dataset.xc); pintar() }) });
+  $("np-pl").addEventListener("click", e => { const p = e.target.closest("[data-edp]"); if (p) abrirPremio(p.dataset.edp) });
+  $("np-canjes").addEventListener("click", e => { const b = e.target.closest("[data-gc]"); if (b) abrirGastar(b.dataset.gc) });
+  // hoja de gastar premio
+  $("ng-form").addEventListener("submit", guardarGastar);
+  $("ng-x").addEventListener("click", () => { $("n-velo-g").hidden = true });
+  $("n-velo-g").addEventListener("click", e => { if (e.target === $("n-velo-g")) $("n-velo-g").hidden = true });
+  $("ng-no").addEventListener("click", async () => {
+    try { Object.assign(edG, await store.noraUpd("nora_canjes", edG.id, { gastado: null, descripcion: null })); $("n-velo-g").hidden = true; pintar() } catch (err) { $("ng-msg").textContent = "No se ha podido guardar" }
+  });
+  $("ng-del").addEventListener("click", async () => {
+    const b = $("ng-del");
+    if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = "Toca otra vez para borrarlo"; setTimeout(() => { delete b.dataset.ok; b.textContent = "Borrar este premio ganado" }, 3000); return }
+    try { await store.noraDel("nora_canjes", edG.id); N.canjes = N.canjes.filter(c => c !== edG); $("n-velo-g").hidden = true; pintar() } catch (err) { $("ng-msg").textContent = "No se ha podido borrar" }
+  });
   // Marcar en grande: al tocar el icono de una tarea en el reloj o en «Mi día»
 let marcaId = null;
 function abrirMarca(rid) {

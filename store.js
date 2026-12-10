@@ -109,6 +109,8 @@
       noraUpd: async (tabla, id, c) => ok(await sb.from(tabla).update(c).eq("id", id).select().single()),
       noraDel: async (tabla, id) => ok(await sb.from(tabla).delete().eq("id", id)),
       // los dos móviles pueden apuntar a la vez que una rutina no se hizo: la única por (rutina_id, fecha) evita duplicados
+      // premio ganado: uno por día como mucho (si otro móvil ya lo ha guardado, devuelve null)
+      noraGanar: async f => (ok(await sb.from("nora_canjes").upsert(f, { onConflict: "hogar_id,peque,fecha", ignoreDuplicates: true }).select()) || [])[0] || null,
       noraFallos: async filas => ok(await sb.from("nora_registro").upsert(filas, { onConflict: "rutina_id,fecha", ignoreDuplicates: true }).select()),
       // notificaciones push: cada móvil guarda su suscripción, ligada al usuario
       clavePush: async () => ok(await sb.rpc("vapid_publica")),
@@ -221,9 +223,11 @@
           registro.push({ id: uid(), peque: "Nora", rutina_id: r.id, fecha: iso(d), estado: e, estrellas: e === "bien" ? r.gana : e === "no" ? -r.pierde : 0, creado: d.toISOString() });
         });
       }
-      const premios = [["Elegir la cena", "🍕", 10], ["Ir al parque de bolas", "🎠", 25], ["Peli con palomitas", "🍿", 40], ["Un juguete pequeño", "🎁", 60]]
-        .map(([nombre, icono, coste]) => ({ id: uid(), peque: "Nora", nombre, icono, coste, creado: hace }));
-      const canjes = [{ id: uid(), peque: "Nora", premio_id: premios[0].id, nombre: premios[0].nombre, icono: premios[0].icono, coste: 10, creado: new Date(today.getTime() - 3 * 864e5).toISOString() }];
+      const premios = [{ id: uid(), peque: "Nora", nombre: "Consecuencia positiva", icono: "🎁", coste: 20, creado: hace }];
+      const p = premios[0], dia = n => iso(new Date(today.getFullYear(), today.getMonth(), today.getDate() - n));
+      const canjes = [
+        { id: uid(), peque: "Nora", premio_id: p.id, nombre: p.nombre, icono: p.icono, coste: 20, fecha: dia(40), gastado: dia(36), descripcion: "Fuimos al parque de bolas", creado: dia(40) + "T21:00:00Z" },
+        { id: uid(), peque: "Nora", premio_id: p.id, nombre: p.nombre, icono: p.icono, coste: 20, fecha: dia(22), gastado: null, descripcion: null, creado: dia(22) + "T21:00:00Z" }];
       return { rutinas, registro, premios, canjes };
     }
     function eventosDemo() {
@@ -289,6 +293,7 @@
       noraAdd: async (tabla, f) => { const x = { id: uid(), peque: "Nora", creado: new Date().toISOString(), ...f }; db.nora[tabla.slice(5)].push(x); save(); return clone(x) },
       noraUpd: async (tabla, id, c) => { const x = db.nora[tabla.slice(5)].find(y => y.id === id); Object.assign(x, c); save(); return clone(x) },
       noraDel: async (tabla, id) => { const k = tabla.slice(5); db.nora[k] = db.nora[k].filter(y => y.id !== id); if (k === "rutinas") db.nora.registro = db.nora.registro.filter(y => y.rutina_id !== id); save() },
+      noraGanar: async f => { if (db.nora.canjes.some(c => c.fecha === f.fecha && c.peque === f.peque)) return null; const x = { id: uid(), creado: new Date().toISOString(), gastado: null, descripcion: null, ...f }; db.nora.canjes.push(x); save(); return clone(x) },
       noraFallos: async filas => { const out = filas.filter(f => !db.nora.registro.some(g => g.rutina_id === f.rutina_id && g.fecha === f.fecha)).map(f => ({ id: uid(), peque: "Nora", creado: new Date().toISOString(), ...f })); db.nora.registro.push(...out); save(); return clone(out) },
       clavePush: async () => null, guardarPush: async () => { }, borrarPush: async () => { },
       escuchar: () => { }, dejarDeEscuchar: () => { }

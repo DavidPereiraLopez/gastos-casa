@@ -167,3 +167,9 @@
 .n-marca-b .m-no .mi{color:var(--n-urge)}
 .n-marca-b button[aria-pressed="true"]{border-color:var(--n-ink);box-shadow:0 4px 0 var(--n-ink)}
 .n-marca-q{border:0;background:none;color:var(--n-soft);font:700 1rem "Baloo 2",sans-serif;text-decoration:underline;cursor:pointer}
+/* premios guardados para gastar */
+.n-premio .pt .pg{color:#b1336b;font-weight:800}
+.np-meta{margin:0 0 10px}
+.np-g li.porg .ri{background:color-mix(in srgb,#ffcf3f 35%,var(--surface))}
+.np-g li.gast{opacity:.75}
+.np-g .gd{font-style:italic}
