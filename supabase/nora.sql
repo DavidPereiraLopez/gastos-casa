@@ -107,3 +107,14 @@ grant execute on function avisos_nora_pendientes() to service_role;
 
 -- 2026-11-24: color de cada rutina en el reloj (para bases creadas antes)
 alter table nora_rutinas add column if not exists color text check (color is null or color ~ '^#[0-9a-fA-F]{6}$');
+
+-- 2026-12-10: premios ganados que se guardan para gastarlos.
+-- Al llegar a las estrellas del premio se apunta solo un canje con la fecha de ese día (fecha);
+-- al día siguiente las estrellas vuelven a cero. Luego papá o mamá lo marcan como gastado
+-- con una descripción y la fecha en que se gastó. Los canjes antiguos (sin fecha) siguen restando su coste.
+alter table nora_canjes add column if not exists fecha date;
+alter table nora_canjes add column if not exists gastado date;
+alter table nora_canjes add column if not exists descripcion text;
+do $$ begin
+  alter table nora_canjes add constraint nora_canjes_dia unique (hogar_id, peque, fecha);
+exception when duplicate_object or duplicate_table then null; end $$;

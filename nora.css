@@ -167,3 +167,18 @@
 .n-marca-b .m-no .mi{color:var(--n-urge)}
 .n-marca-b button[aria-pressed="true"]{border-color:var(--n-ink);box-shadow:0 4px 0 var(--n-ink)}
 .n-marca-q{border:0;background:none;color:var(--n-soft);font:700 1rem "Baloo 2",sans-serif;text-decoration:underline;cursor:pointer}
+/* premios guardados para gastar */
+.n-premio .pt .pg{color:#b1336b;font-weight:800}
+.np-meta{margin:0 0 10px}
+.np-g li.porg .ri{background:color-mix(in srgb,#ffcf3f 35%,var(--surface))}
+.np-g li.gast{opacity:.75}
+.np-g .gd{font-style:italic}
+/* un 🎁 por cada premio ganado; si ya se gastó, lleva escrito encima en qué */
+.n-premio{flex-wrap:wrap}
+.n-regalos{list-style:none;margin:4px 0 0;padding:10px 0 0;border-top:1px dashed #eadff0;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;width:100%}
+.n-regalos:empty{display:none}
+.n-regalos li{position:relative;width:78px;height:78px;display:grid;place-items:center;cursor:pointer;border-radius:20px;background:#fff;box-shadow:0 6px 18px rgb(60 40 80 / .1)}
+.n-regalos .ri{font-size:3.2rem;line-height:1}
+.n-regalos li.gast{background:#f3eef6}
+.n-regalos li.gast .ri{opacity:.45;filter:saturate(.6)}
+.n-regalos .rn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-6deg);width:max-content;max-width:94px;padding:2px 7px;border-radius:10px;background:rgb(255 255 255 / .94);color:#b1336b;font-weight:800;font-size:.82rem;line-height:1.1;text-align:center;overflow-wrap:anywhere;box-shadow:0 2px 6px rgb(0 0 0 / .15)}
