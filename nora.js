@@ -217,7 +217,11 @@ function pintarNina() {
   const s = saldo(), sig = meta(), hoyG = ganadoHoy(), guard = ganados().filter(c => c.fecha && !c.gastado).length;
   $("n-est").innerHTML = `<span>⭐</span><b>${s}</b>`;
   const guardTxt = guard ? `<span class="pg">🎁 ${guard === 1 ? "Tienes 1 premio guardado" : `Tienes ${guard} premios guardados`}</span>` : "";
-  $("n-premio").innerHTML = sig ? `<span class="pi">${esc(sig.icono)}</span><div class="pt"><b>${esc(sig.nombre)}</b><div class="n-barra"><i style="width:${hoyG ? 100 : Math.min(100, s / sig.coste * 100)}%"></i></div><span>${hoyG ? "¡Conseguido! 🎉 Mañana empiezas otra vez" : s >= sig.coste ? "¡Conseguido! 🎉" : `Te faltan ${sig.coste - s} ⭐`}</span>${guardTxt}</div>` : `<span class="pi">🎁</span><div class="pt"><b>Premios</b><span>Papá y mamá pueden poner premios aquí</span></div>`;
+  // un 🎁 por cada premio ganado: los gastados llevan escrito encima en qué se gastaron
+  const rg = ganados().filter(c => c.fecha).sort((a, b) => (!!a.gastado - !!b.gastado) || b.fecha.localeCompare(a.fecha)).slice(0, 12);
+  const regalos = rg.map(c => `<li role="button" tabindex="0" class="${c.gastado ? "gast" : ""}" data-rg="${c.id}" title="${esc(c.descripcion || "Regalo por gastar")}"><span class="ri">🎁</span>${c.gastado && c.descripcion ? `<span class="rn">${esc(c.descripcion)}</span>` : ""}</li>`).join("");
+  $("n-premio").innerHTML = (sig ? `<span class="pi">${esc(sig.icono)}</span><div class="pt"><b>${esc(sig.nombre)}</b><div class="n-barra"><i style="width:${hoyG ? 100 : Math.min(100, s / sig.coste * 100)}%"></i></div><span>${hoyG ? "¡Conseguido! 🎉 Mañana empiezas otra vez" : s >= sig.coste ? "¡Conseguido! 🎉" : `Te faltan ${sig.coste - s} ⭐`}</span>${guardTxt}</div>` : `<span class="pi">🎁</span><div class="pt"><b>Premios</b><span>Papá y mamá pueden poner premios aquí</span></div>`) +
+    (regalos ? `<ul class="n-regalos" aria-label="Mis regalos">${regalos}</ul>` : "");
 }
 async function hecho() {
   const id = $("n-hecho").dataset.id, r = N.rutinas.find(x => x.id === id), hoy = iso(new Date());
@@ -403,7 +407,7 @@ async function guardarGastar(e) {
   e.preventDefault();
   const c = { descripcion: $("ng-des").value.trim() || null, gastado: $("ng-fec").value };
   const msg = t => { $("ng-msg").textContent = t; $("ng-msg").className = "toast full e" };
-  if (!c.descripcion) return msg("Escribe en qué lo habéis gastado, por ejemplo «Fuimos al parque de bolas».");
+  if (!c.descripcion) return msg("Escribe en qué lo habéis gastado, por ejemplo «Parque de bolas».");
   if (!c.gastado) return msg("¿Qué día se gastó?");
   try { Object.assign(edG, await store.noraUpd("nora_canjes", edG.id, c)); $("n-velo-g").hidden = true; pintar() } catch (err) { msg("No se ha podido guardar: " + (err.message || err)) }
 }
@@ -462,6 +466,8 @@ function enlazar() {
   $("np-nuevo-p").addEventListener("click", () => abrirPremio(null));
   $("np-pl").addEventListener("click", e => { const p = e.target.closest("[data-edp]"); if (p) abrirPremio(p.dataset.edp) });
   $("np-canjes").addEventListener("click", e => { const b = e.target.closest("[data-gc]"); if (b) abrirGastar(b.dataset.gc) });
+  // tocar un 🎁 en la pantalla de Nora: poner en qué se gastó
+  $("n-premio").addEventListener("click", e => { const b = e.target.closest("[data-rg]"); if (b) abrirGastar(b.dataset.rg) });
   // hoja de gastar premio
   $("ng-form").addEventListener("submit", guardarGastar);
   $("ng-x").addEventListener("click", () => { $("n-velo-g").hidden = true });

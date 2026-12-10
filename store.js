@@ -226,7 +226,8 @@
       const premios = [{ id: uid(), peque: "Nora", nombre: "Consecuencia positiva", icono: "🎁", coste: 20, creado: hace }];
       const p = premios[0], dia = n => iso(new Date(today.getFullYear(), today.getMonth(), today.getDate() - n));
       const canjes = [
-        { id: uid(), peque: "Nora", premio_id: p.id, nombre: p.nombre, icono: p.icono, coste: 20, fecha: dia(40), gastado: dia(36), descripcion: "Fuimos al parque de bolas", creado: dia(40) + "T21:00:00Z" },
+        { id: uid(), peque: "Nora", premio_id: p.id, nombre: p.nombre, icono: p.icono, coste: 20, fecha: dia(60), gastado: dia(55), descripcion: "Helado", creado: dia(60) + "T21:00:00Z" },
+        { id: uid(), peque: "Nora", premio_id: p.id, nombre: p.nombre, icono: p.icono, coste: 20, fecha: dia(40), gastado: dia(36), descripcion: "Parque de bolas", creado: dia(40) + "T21:00:00Z" },
         { id: uid(), peque: "Nora", premio_id: p.id, nombre: p.nombre, icono: p.icono, coste: 20, fecha: dia(22), gastado: null, descripcion: null, creado: dia(22) + "T21:00:00Z" }];
       return { rutinas, registro, premios, canjes };
     }
